@@ -193,6 +193,57 @@ class StaticFilesTest(unittest.TestCase):
         self.assertIn('$("#explain-open").addEventListener("click"', app_js)
         self.assertNotIn("<dialog id=\"explainer\" open", _static_text("index.html"))
 
+    def test_feed_has_a_device_filter_box_above_the_table(self):
+        html = _static_text("index.html")
+        pane = html[html.index('id="pane-traffic"'):html.index('id="pane-activity"')]
+        self.assertIn('id="feed-device-filter"', pane)
+        self.assertLess(pane.index('id="feed-device-filter"'), pane.index('id="feed"'))
+        box = pane[pane.rindex("<input", 0, pane.index('id="feed-device-filter"')):]
+        box = box[:box.index(">")]
+        self.assertIn('type="search"', box)
+        self.assertIn('aria-label="Filter by device"', box)
+
+    def test_device_filter_box_shows_only_when_traffic_is_maximized(self):
+        css = _static_text("style.css")
+        self.assertIn(".feed-tools { display: none; }", css)
+        self.assertIn("#pane-traffic.maximized .feed-tools {", css)
+
+    def test_device_filter_chip_names_the_device_and_clears_it(self):
+        html = _static_text("index.html")
+        head = html[html.index('id="pane-traffic"'):html.index('class="graph-wrap"')]
+        self.assertIn('class="filter device-filter" hidden', head)
+        self.assertIn('class="filter-device"', head)
+        self.assertIn('class="clear-device-filter"', head)
+        app_js = _static_text("app.js")
+        self.assertIn('$(".clear-device-filter", trafficPane).addEventListener("click", () => setDeviceFilter(null));',
+                      app_js)
+
+    def test_selected_device_row_is_marked_once_on_its_left_edge(self):
+        css = _static_text("style.css")
+        self.assertIn("tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--blue); }", css)
+        self.assertNotIn("tr.selected td {", css)
+
+    def test_device_and_edge_filters_combine(self):
+        app_js = _static_text("app.js")
+        self.assertIn("const matchesFilter = (m) => matchesEdge(m) && matchesDevice(m);", app_js)
+
+    def test_device_row_click_toggles_an_exact_id_filter(self):
+        app_js = _static_text("app.js")
+        self.assertIn('devicesBody.addEventListener("click"', app_js)
+        self.assertIn("setDeviceFilter(isSelected(id) ? null : { text: id, exact: true })", app_js)
+        self.assertIn("m.device_id === d.text", app_js)
+
+    def test_typed_device_filter_matches_part_of_the_id_ignoring_case(self):
+        app_js = _static_text("app.js")
+        self.assertIn('deviceBox.addEventListener("input"', app_js)
+        self.assertIn("(m.device_id || \"\").toLowerCase().includes(d.text.toLowerCase())", app_js)
+
+    def test_device_filter_survives_a_snapshot(self):
+        app_js = _static_text("app.js")
+        snapshot = app_js[app_js.index("function onSnapshot(snap)"):app_js.index("function onBatch(items)")]
+        self.assertIn("const device = state.device;", snapshot)
+        self.assertIn("setDeviceFilter(device);", snapshot)
+
     def test_static_assets_served_with_types(self):
         client = TestClient(build_app(Hub(Board()), lambda: {}))
         for name, media in (("app.js", "javascript"), ("style.css", "text/css")):

@@ -51,6 +51,8 @@
         <h2>Agent traffic</h2>
         <span class="filter" hidden>filter: <b class="filter-pair"></b>
           <button type="button" class="clear-filter" aria-label="Clear filter" title="Clear filter">✕</button></span>
+        <span class="filter device-filter" hidden>device: <b class="filter-device"></b>
+          <button type="button" class="clear-device-filter" aria-label="Clear device filter" title="Clear device filter">✕</button></span>
         <button type="button" class="maximize" aria-label="Maximize" title="Maximize (Esc restores)">⤢</button>
       </header>
       <div class="stale" hidden></div>
@@ -62,6 +64,9 @@
           <g class="nodes"></g>
           <text class="empty" x="320" y="242" text-anchor="middle" hidden></text>
         </svg>
+      </div>
+      <div class="feed-tools">
+        <input type="search" id="feed-device-filter" class="device-box" placeholder="Filter by device id" aria-label="Filter by device" autocomplete="off" spellcheck="false">
       </div>
       <div class="feed-wrap scroll">
         <table id="feed">

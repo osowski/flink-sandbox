@@ -38,6 +38,7 @@
   const pairsBody = $("#pairs-table tbody");
   const trafficPane = $("#pane-traffic");
   const activityCards = $("#activity-cards");
+  const deviceBox = $("#feed-device-filter");
 
   let state = freshState();
   const deviceRows = new Map();
@@ -54,6 +55,7 @@
     return {
       devices: new Map(), feed: [], feedKeys: new Set(), pairs: { window_end_ms: null, window_ms: null, ranking: [] },
       summary: null, stale: { kafka: null, context: null }, edges: new Set(), extras: [], filter: null,
+      device: null,
     };
   }
 
@@ -115,11 +117,13 @@
         tr.addEventListener("animationend", () => tr.classList.remove("flash"));
         for (const cls of ["", "", "", "reason", "", "num", "num fresh"]) tr.append(el("td", cls ? { class: cls } : {}));
         tr.cells[6].title = FRESHNESS_TIP;
+        tr.title = "Click to filter Agent traffic to this device";
         tr.cells[2].append(el("span", { class: "pill" }));
         deviceRows.set(row.device_id, tr);
       }
       const kept = ["flash", "linked"].filter((cls) => tr.classList.contains(cls));
       tr.className = [`c-${row.color}`, ...kept].join(" ");
+      tr.classList.toggle("selected", isSelected(row.device_id));
       tr.cells[0].textContent = row.device_id;
       tr.cells[1].textContent = row.customer_id || "—";
       const pill = tr.cells[2].firstChild;
@@ -173,7 +177,16 @@
     return true;
   }
 
-  const matchesFilter = (m) => !state.filter || (m.source === state.filter[0] && m.target === state.filter[1]);
+  // The edge filter keeps one source → target pair. The device filter is {text, exact}: a Devices row click
+  // sets the exact id; the box in the maximized feed matches any id containing the text, case ignored.
+  const matchesEdge = (m) => !state.filter || (m.source === state.filter[0] && m.target === state.filter[1]);
+  function matchesDevice(m) {
+    const d = state.device;
+    if (!d) return true;
+    return d.exact ? m.device_id === d.text : (m.device_id || "").toLowerCase().includes(d.text.toLowerCase());
+  }
+  const matchesFilter = (m) => matchesEdge(m) && matchesDevice(m);
+  const isSelected = (id) => !!state.device && state.device.exact && state.device.text === id;
 
   function feedRow(m) {
     const tr = el("tr", {
@@ -216,6 +229,18 @@
       g.classList.toggle("selected", !!pair && key === edgeKey(pair[0], pair[1]));
       g.classList.toggle("dim", !!pair && key !== edgeKey(pair[0], pair[1]));
     }
+    renderFeed();
+  }
+
+  // `fromBox` leaves the box alone so typing is never rewritten under the cursor.
+  function setDeviceFilter(device, fromBox = false) {
+    state.device = device && device.text ? device : null;
+    const d = state.device;
+    const chip = $(".device-filter", trafficPane);
+    chip.hidden = !d;
+    if (d) $(".filter-device", chip).textContent = d.exact ? d.text : `contains “${d.text}”`;
+    if (!fromBox) deviceBox.value = d ? d.text : "";
+    for (const [id, tr] of deviceRows) tr.classList.toggle("selected", isSelected(id));
     renderFeed();
   }
 
@@ -539,6 +564,24 @@
     setMaximized(null);
   });
   $(".clear-filter", trafficPane).addEventListener("click", () => setFilter(null));
+  $(".clear-device-filter", trafficPane).addEventListener("click", () => setDeviceFilter(null));
+  deviceBox.addEventListener("input", () => {
+    const text = deviceBox.value.trim();
+    setDeviceFilter(text ? { text, exact: false } : null, true);
+  });
+  // Esc in a box with text clears the filter; the pane stays maximized until the next Esc.
+  deviceBox.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !deviceBox.value) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setDeviceFilter(null);
+  });
+  devicesBody.addEventListener("click", (e) => {
+    const tr = e.target.closest("tr[data-device-id]");
+    if (!tr) return;
+    const id = tr.dataset.deviceId;
+    setDeviceFilter(isSelected(id) ? null : { text: id, exact: true });
+  });
 
   // ---- message viewer ----
   const viewer = $("#message-viewer");
@@ -635,6 +678,7 @@
   // ---- stream ----
   function onSnapshot(snap) {
     const filter = state.filter;
+    const device = state.device;
     state = freshState();
     resetGraph();
     for (const row of snap.devices) upsertDevice(row, false);
@@ -650,6 +694,7 @@
     renderEdgeWeights();
     renderStale();
     renderEmpty();
+    setDeviceFilter(device);
     setFilter(filter);
   }
 

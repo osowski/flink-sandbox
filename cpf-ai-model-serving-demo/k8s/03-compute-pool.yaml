@@ -1,0 +1,63 @@
+# Card-auth AI functions demo: shared compute pool. Apply by hand after 02-schemas.yaml.
+# What the demo needs is set here: Flink 2.3 (the AI functions require it), SHARED so a
+# statement starts in seconds, 16 slots kept warm so nothing waits for a pod on stage,
+# and 2s checkpoints. About 9 CPU and 18 GiB with the JobManager.
+# Add anything every pool on your cluster needs (Kafka auth, checkpoint storage and
+# its credentials) where the EDIT comments say, copied from a pool that already runs
+# statements there.
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: FlinkComputePool
+metadata:
+  name: card-auth-pool
+  namespace: flink
+spec:
+  type: SHARED
+  state: RUNNING
+  flinkEnvironment: prod   # EDIT: the environment from Set Up AI Functions (CP Flink docs)
+
+  clusterSpec:
+    flinkVersion: v2_3
+    image: confluentinc/cp-flink-sql:2.3-cmf2.5-cp1   # EDIT: the Flink 2.3 SQL image matching your CMF version
+
+    flinkConfiguration:
+      pipeline.operator-chaining.enabled: "true"
+      # 2s, not 10s: a transactional alerts sink only shows rows at checkpoint commit.
+      execution.checkpointing.interval: "2s"
+      execution.checkpointing.min-pause: "1000"
+      execution.checkpointing.timeout: "600000"
+      execution.checkpointing.max-concurrent-checkpoints: "1"
+      state.backend.type: "hashmap"
+      taskmanager.numberOfTaskSlots: "4"
+      # Pre-allocate 4 TaskManagers (16 slots) and never release idle ones (24h).
+      # Short on capacity? Drop to "12" for 3 TaskManagers.
+      slotmanager.number-of-slots.min: "16"
+      resourcemanager.taskmanager-timeout: "86400000"
+      # EDIT: your cluster's per-pool settings go here, for example:
+      # execution.checkpointing.dir: "s3://<bucket>/checkpoints/"
+      # execution.checkpointing.savepoint-dir: "s3://<bucket>/savepoints/"
+      # high-availability.type: "kubernetes"
+      # high-availability.storageDir: "s3://<bucket>/"
+      # The demo was tested with checkpoint storage and HA set. Without a checkpoint
+      # directory, Flink keeps checkpoints in JobManager memory (untested here).
+
+    # EDIT: a podTemplate your cluster needs, such as storage credentials, goes here:
+    # podTemplate:
+    #   spec:
+    #     containers:
+    #       - name: flink-main-container
+    #         env: [...]
+
+    taskManager:
+      resource:
+        cpu: 2
+        memory: "4096m"
+
+    jobManager:
+      resource:
+        cpu: 1
+        memory: "2048m"
+
+  cmfRestClassRef:
+    name: default        # EDIT: your CMFRestClass
+    namespace: confluent # EDIT: its namespace

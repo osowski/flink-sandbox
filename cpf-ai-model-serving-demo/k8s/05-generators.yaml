@@ -1,0 +1,220 @@
+# Card-auth AI functions demo: the three traffic generators as CFK FlinkStatements.
+# Apply after 04-sources.yaml has COMPLETED (the four datagen tables exist).
+#
+# THE CLOCK, (0 - 6), three times, once per generator. Edit all three together:
+#   - first number: rehearsal offset. 0 on demo day; -4 to rehearse from about 3-6pm.
+#   - second part: the presenting time zone's UTC offset, with its sign. The demo is
+#     written for US Central: "- 6" for CST (early November to mid-March), "- 5" for
+#     CDT. East of UTC it's a plus, e.g. (0 + 1) for CET.
+#   grep -n '3600 + 86400' k8s/05-generators.yaml   shows all three.
+#
+# spec.statement can't change once the CR exists (CEL rule on the CRD), so kubectl
+# apply rejects an edited file: delete the file's CRs, then apply it again.
+#
+# Act 3 stops FreshFields' main generator by deleting its CR (not from the CMF UI,
+# or CFK recreates it):
+#   kubectl -n flink delete flinkstatement card-auth-gen-freshfields-main
+# Reset brings it back by re-applying this file: only the missing statement is created.
+#
+# Example names, edit them for your cluster (every occurrence in this file):
+#   namespace flink                 where CFK creates the demo's objects
+#   flinkEnvironment prod           the environment from Set Up AI Functions (CP Flink docs)
+#   catalog _env_prod, db default   that environment's catalog and database
+#   computePoolName card-auth-pool  from 03-compute-pool.yaml
+#   cmfRestClassRef default/confluent  your CMFRestClass and its namespace
+#   `kafka-cat`.`kafka-db`          your CMF Kafka catalog and database (in the SQL)
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: FlinkStatement
+metadata:
+  name: card-auth-gen-main
+  namespace: flink
+spec:
+  flinkEnvironment: prod           # EDIT: your CMF environment
+  computePoolName: card-auth-pool
+  properties:
+    sql.current-catalog: _env_prod   # EDIT: _env_<your environment>
+    sql.current-database: default
+  # 1 slot per statement: the pool's 16 slots are sized for it.
+  parallelism: 1
+  stopped: false
+  statement: |
+    INSERT INTO `kafka-cat`.`kafka-db`.`card_auth.authorizations`
+      (auth_id, merchant_name, industry, amount_usd)
+    WITH
+      clock AS (
+        SELECT
+          auth_id,
+          pick,
+          keep,
+          amt,
+          -- Hour of day in the presenting time zone: (rehearsal offset, UTC offset). See this file's header.
+          MOD(UNIX_TIMESTAMP() + (0 - 6) * 3600 + 86400, 86400) / 3600.0 AS h
+        FROM `_env_prod`.`default`.`card_auth_ticks_main`
+      ),
+
+      merchant AS (
+        SELECT
+          auth_id,
+          keep,
+          amt,
+          h,
+          CASE
+            WHEN pick < 0.17647 THEN 'Voltway Electronics'
+            WHEN pick < 0.32353 THEN 'ByteCart Online'
+            WHEN pick < 0.58824 THEN 'Harbor Grocers'
+            WHEN pick < 0.67647 THEN 'Skyline Air'
+            WHEN pick < 0.88235 THEN 'RoadStar Fuel'
+            ELSE                     'Copper Kettle Bistro'
+          END AS merchant_name
+        FROM clock
+      ),
+
+      shaped AS (
+        SELECT
+          auth_id,
+          keep,
+          merchant_name,
+          CASE merchant_name
+            WHEN 'Voltway Electronics'  THEN 'Online electronics'
+            WHEN 'ByteCart Online'      THEN 'Online electronics'
+            WHEN 'Harbor Grocers'       THEN 'Grocery'
+            WHEN 'Skyline Air'          THEN 'Airline'
+            WHEN 'RoadStar Fuel'        THEN 'Fuel'
+            ELSE                             'Dining'
+          END AS industry,
+          CASE merchant_name
+            WHEN 'Voltway Electronics'  THEN  40 + 400 * amt
+            WHEN 'ByteCart Online'      THEN  40 + 400 * amt
+            WHEN 'Harbor Grocers'       THEN  20 +  80 * amt
+            WHEN 'Skyline Air'          THEN 150 + 700 * amt
+            WHEN 'RoadStar Fuel'        THEN  30 +  50 * amt
+            ELSE                              15 +  70 * amt
+          END AS amount_usd,
+          -- Share of peak volume at this hour: online, store or dining curve.
+          CASE
+            WHEN merchant_name IN ('Voltway Electronics', 'ByteCart Online', 'Skyline Air') THEN
+              CASE WHEN h >= 8 AND h < 18 THEN 0.3 + 0.7 * SIN(PI() * (h - 8) / 10) ELSE 0.2 END
+            WHEN merchant_name IN ('Harbor Grocers', 'RoadStar Fuel') THEN
+              CASE WHEN h >= 8 AND h < 18 THEN 0.3 + 0.7 * SIN(PI() * (h - 8) / 10) ELSE 0.03 END
+            ELSE
+              CASE
+                WHEN h >= 8 AND h < 20
+                  THEN 0.2 + 0.8 * GREATEST(EXP(-POWER((h - 12) / 1.2, 2)), EXP(-POWER((h - 19) / 1.0, 2)))
+                ELSE 0.03
+              END
+          END AS curve
+        FROM merchant
+      )
+
+    -- No $rowtime: it can't be written, and Kafka stamps each record with its send time.
+    SELECT
+      auth_id,
+      merchant_name,
+      industry,
+      ROUND(amount_usd, 2)
+    FROM shaped
+    WHERE keep < curve;
+  cmfRestClassRef:
+    name: default        # EDIT: your CMFRestClass
+    namespace: confluent # EDIT: its namespace
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: FlinkStatement
+metadata:
+  name: card-auth-gen-freshfields-main
+  namespace: flink
+spec:
+  flinkEnvironment: prod           # EDIT: your CMF environment
+  computePoolName: card-auth-pool
+  properties:
+    sql.current-catalog: _env_prod   # EDIT: _env_<your environment>
+    sql.current-database: default
+  # 1 slot per statement: the pool's 16 slots are sized for it.
+  parallelism: 1
+  stopped: false
+  statement: |
+    INSERT INTO `kafka-cat`.`kafka-db`.`card_auth.authorizations`
+      (auth_id, merchant_name, industry, amount_usd)
+    WITH
+      clock AS (
+        SELECT
+          auth_id,
+          keep,
+          amt,
+          -- Hour of day in the presenting time zone: (rehearsal offset, UTC offset). See this file's header.
+          MOD(UNIX_TIMESTAMP() + (0 - 6) * 3600 + 86400, 86400) / 3600.0 AS h
+        FROM `_env_prod`.`default`.`card_auth_ticks_ff_main`
+      ),
+
+      shaped AS (
+        SELECT
+          auth_id,
+          keep,
+          20 + 80 * amt AS amount_usd,
+          -- Store curve.
+          CASE WHEN h >= 8 AND h < 18 THEN 0.3 + 0.7 * SIN(PI() * (h - 8) / 10) ELSE 0.03 END AS curve
+        FROM clock
+      )
+
+    -- No $rowtime: it can't be written, and Kafka stamps each record with its send time.
+    SELECT
+      auth_id,
+      'FreshFields Market',
+      'Grocery',
+      ROUND(amount_usd, 2)
+    FROM shaped
+    WHERE keep < curve;
+  cmfRestClassRef:
+    name: default        # EDIT: your CMFRestClass
+    namespace: confluent # EDIT: its namespace
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: FlinkStatement
+metadata:
+  name: card-auth-gen-freshfields-trickle
+  namespace: flink
+spec:
+  flinkEnvironment: prod           # EDIT: your CMF environment
+  computePoolName: card-auth-pool
+  properties:
+    sql.current-catalog: _env_prod   # EDIT: _env_<your environment>
+    sql.current-database: default
+  # 1 slot per statement: the pool's 16 slots are sized for it.
+  parallelism: 1
+  stopped: false
+  statement: |
+    INSERT INTO `kafka-cat`.`kafka-db`.`card_auth.authorizations`
+      (auth_id, merchant_name, industry, amount_usd)
+    WITH
+      clock AS (
+        SELECT
+          auth_id,
+          keep,
+          amt,
+          -- Hour of day in the presenting time zone: (rehearsal offset, UTC offset). See this file's header.
+          MOD(UNIX_TIMESTAMP() + (0 - 6) * 3600 + 86400, 86400) / 3600.0 AS h
+        FROM `_env_prod`.`default`.`card_auth_ticks_ff_trickle`
+      ),
+
+      shaped AS (
+        SELECT
+          auth_id,
+          keep,
+          20 + 80 * amt AS amount_usd,
+          -- Store curve.
+          CASE WHEN h >= 8 AND h < 18 THEN 0.3 + 0.7 * SIN(PI() * (h - 8) / 10) ELSE 0.03 END AS curve
+        FROM clock
+      )
+
+    -- No $rowtime: it can't be written, and Kafka stamps each record with its send time.
+    SELECT
+      auth_id,
+      'FreshFields Market',
+      'Grocery',
+      ROUND(amount_usd, 2)
+    FROM shaped
+    WHERE keep < curve;
+  cmfRestClassRef:
+    name: default        # EDIT: your CMFRestClass
+    namespace: confluent # EDIT: its namespace

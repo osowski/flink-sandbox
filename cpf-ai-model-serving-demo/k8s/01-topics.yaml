@@ -1,0 +1,40 @@
+# Card-auth AI functions demo: topics. Apply by hand: kubectl apply -f k8s/01-topics.yaml
+# Lines marked EDIT point at objects on your cluster. Namespace flink is where CFK
+# creates the demo's objects; change it in every file if CFK watches another one.
+# Not managing topics with CFK? Create both topics yourself (1 partition each),
+# register the schemas in 02-schemas.yaml as <topic>-value, and skip 01 and 02.
+# metadata.name can't hold "_" or "."; spec.name carries the real topic name.
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: KafkaTopic
+metadata:
+  name: card-auth-authorizations
+  namespace: flink
+spec:
+  name: card_auth.authorizations
+  replicas: 3  # EDIT: at most your broker count
+  # One partition: several generators write here, and the default
+  # no-lateness watermark on $rowtime is only safe with a single partition.
+  partitionCount: 1
+  kafkaRestClassRef:
+    name: default            # EDIT: your KafkaRestClass
+    namespace: confluent     # EDIT: its namespace
+  configs:
+    cleanup.policy: "delete"
+    retention.ms: "172800000"
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: KafkaTopic
+metadata:
+  name: card-auth-alerts
+  namespace: flink
+spec:
+  name: card_auth.alerts
+  replicas: 3  # EDIT: at most your broker count
+  partitionCount: 1
+  kafkaRestClassRef:
+    name: default            # EDIT: your KafkaRestClass
+    namespace: confluent     # EDIT: its namespace
+  configs:
+    cleanup.policy: "delete"
+    retention.ms: "172800000"

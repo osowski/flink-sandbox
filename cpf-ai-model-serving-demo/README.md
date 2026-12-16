@@ -25,14 +25,6 @@ The full talk track is in [`presenter-script.md`](presenter-script.md), and the 
       kubernetes.operator.reconcile.interval: 10 s
   ```
 
-  Then apply it and restart the operator. Use your release name and namespace, and keep the chart version you run now (`helm list -n <operator-namespace>`), or the upgrade also moves the operator to the newest chart:
-
-  ```bash
-  helm upgrade cp-flink-kubernetes-operator confluentinc/flink-kubernetes-operator \
-    -n <operator-namespace> --version <current-chart-version> --reuse-values -f values.yaml
-  kubectl -n <operator-namespace> rollout restart deployment/flink-kubernetes-operator
-  ```
-
 ## Before you start
 
 ### Presentation materials

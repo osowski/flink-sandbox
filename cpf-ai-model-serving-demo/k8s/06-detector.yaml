@@ -1,0 +1,147 @@
+# Card-auth AI functions demo: the detector as a CFK FlinkStatement.
+# Apply at least 10 minutes after 8am in the presenting time zone (the 8am opening
+# jump would otherwise alert), once 05-generators.yaml is RUNNING. Act 2 still shows
+# its page in the CMF UI: CFK creates it there under the same name.
+#
+# Reset (and recovery from FAILED): delete and re-apply, don't stop and resume.
+# A resume can restore from a savepoint and keep the incidents in state; a fresh
+# statement doesn't remember them.
+#   kubectl delete -f k8s/06-detector.yaml
+#   # wait until at least 4 minutes after the last incident
+#   kubectl apply -f k8s/06-detector.yaml
+#
+# Example names, edit them for your cluster (every occurrence in this file):
+#   namespace flink                 where CFK creates the demo's objects
+#   flinkEnvironment prod           the environment from Set Up AI Functions (CP Flink docs)
+#   catalog _env_prod, db default   that environment's catalog and database
+#   computePoolName card-auth-pool  from 03-compute-pool.yaml
+#   cmfRestClassRef default/confluent  your CMFRestClass and its namespace
+#   `kafka-cat`.`kafka-db`          your CMF Kafka catalog and database (in the SQL)
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: FlinkStatement
+metadata:
+  name: card-auth-detector
+  namespace: flink
+spec:
+  flinkEnvironment: prod           # EDIT: your CMF environment
+  computePoolName: card-auth-pool
+  properties:
+    sql.current-catalog: _env_prod   # EDIT: _env_<your environment>
+    sql.current-database: default
+  # 1 slot per statement: the pool's 16 slots are sized for it.
+  parallelism: 1
+  stopped: false
+  statement: |
+    INSERT INTO `kafka-cat`.`kafka-db`.`card_auth.alerts`
+      (
+        merchant_name,
+        industry,
+        alert_type,
+        window_start,
+        window_end,
+        actual_count,
+        forecast_count,
+        lower_bound,
+        upper_bound,
+        actual_per_min,
+        expected_per_min,
+        avg_ticket,
+        message
+      )
+    WITH
+      volume AS (
+        SELECT
+          merchant_name,
+          industry,
+          window_start,
+          window_end,
+          window_time,
+          COUNT(*)        AS cnt,
+          AVG(amount_usd) AS avg_ticket
+        FROM TABLE(
+          TUMBLE(
+            TABLE `kafka-cat`.`kafka-db`.`card_auth.authorizations`,
+            DESCRIPTOR(`$rowtime`),
+            INTERVAL '5' SECOND
+          )
+        )
+        GROUP BY
+          merchant_name,
+          industry,
+          window_start,
+          window_end,
+          window_time
+      ),
+
+      -- Only the last 3 minutes reach the model (36 windows, past the 21-point warm-up),
+      -- so a restart is scoring live within seconds.
+      recent AS (
+        SELECT *
+        FROM volume
+        WHERE window_time > CURRENT_TIMESTAMP - INTERVAL '3' MINUTE
+      ),
+
+      scored AS (
+        SELECT
+          merchant_name,
+          industry,
+          window_start,
+          window_end,
+          cnt,
+          avg_ticket,
+          AI_DETECT_ANOMALIES(
+            CAST(cnt AS DOUBLE),
+            CAST(window_time AS TIMESTAMP(3)),
+            JSON_OBJECT('model' VALUE 'ttm', 'confidencePercentage' VALUE 80.0)
+          ) OVER (
+            PARTITION BY merchant_name
+            ORDER BY window_time
+            RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+          ) AS a
+        FROM recent
+      ),
+
+      -- Severity rule: far outside the band, with floors so small merchants' noise never alerts.
+      rated AS (
+        SELECT
+          merchant_name,
+          industry,
+          window_start,
+          window_end,
+          cnt,
+          avg_ticket,
+          a.forecast_value AS forecast_count,
+          a.lower_bound,
+          a.upper_bound,
+          CASE
+            WHEN cnt > 2.0 * a.upper_bound AND cnt >= 30           THEN 'SPIKE'
+            WHEN cnt < 0.5 * a.lower_bound AND a.lower_bound >= 40 THEN 'DROP'
+          END AS alert_type
+        FROM scored
+      )
+
+    SELECT
+      merchant_name,
+      industry,
+      alert_type,
+      window_start,
+      window_end,
+      cnt,
+      forecast_count,
+      lower_bound,
+      upper_bound,
+      CAST(cnt * 12 AS DOUBLE) AS actual_per_min,
+      forecast_count * 12      AS expected_per_min,
+      avg_ticket,
+      CONCAT(
+        merchant_name,
+        ': expected ~', CAST(CAST(ROUND(forecast_count * 12, 0) AS BIGINT) AS STRING), '/min',
+        ', saw ~',      CAST(cnt * 12 AS STRING), '/min',
+        ', average ticket $', CAST(CAST(avg_ticket AS DECIMAL(10, 2)) AS STRING)
+      ) AS message
+    FROM rated
+    WHERE alert_type IS NOT NULL;
+  cmfRestClassRef:
+    name: default        # EDIT: your CMFRestClass
+    namespace: confluent # EDIT: its namespace

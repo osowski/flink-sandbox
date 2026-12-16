@@ -1,0 +1,79 @@
+# Card-auth AI functions demo: value schemas. Apply by hand after 01-topics.yaml.
+# spec.name is the Schema Registry subject (TopicNameStrategy: <topic>-value).
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: card-auth-authorizations-value-avro-schema
+  namespace: flink
+data:
+  schema: |
+    {
+      "type": "record",
+      "name": "CardAuthorization",
+      "namespace": "demo.cardauth",
+      "fields": [
+        { "name": "auth_id",       "type": "string" },
+        { "name": "merchant_name", "type": "string" },
+        { "name": "industry",      "type": "string" },
+        { "name": "amount_usd",    "type": "double" }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: card-auth-alerts-value-avro-schema
+  namespace: flink
+data:
+  schema: |
+    {
+      "type": "record",
+      "name": "CardAlert",
+      "namespace": "demo.cardauth",
+      "fields": [
+        { "name": "merchant_name",    "type": "string" },
+        { "name": "industry",         "type": "string" },
+        { "name": "alert_type",       "type": "string", "doc": "SPIKE or DROP" },
+        { "name": "window_start",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+        { "name": "window_end",       "type": { "type": "long", "logicalType": "timestamp-millis" } },
+        { "name": "actual_count",     "type": "long" },
+        { "name": "forecast_count",   "type": "double" },
+        { "name": "lower_bound",      "type": "double" },
+        { "name": "upper_bound",      "type": "double" },
+        { "name": "actual_per_min",   "type": "double" },
+        { "name": "expected_per_min", "type": "double" },
+        { "name": "avg_ticket",       "type": "double" },
+        { "name": "message",          "type": "string" }
+      ]
+    }
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: Schema
+metadata:
+  name: card-auth-authorizations-value
+  namespace: flink
+spec:
+  name: card_auth.authorizations-value
+  schemaRegistryClusterRef:
+    name: schemaregistry     # EDIT: your SchemaRegistry
+    namespace: confluent     # EDIT: its namespace
+  data:
+    configRef: card-auth-authorizations-value-avro-schema
+    format: avro
+  compatibilityLevel: BACKWARD
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: Schema
+metadata:
+  name: card-auth-alerts-value
+  namespace: flink
+spec:
+  name: card_auth.alerts-value
+  schemaRegistryClusterRef:
+    name: schemaregistry     # EDIT: your SchemaRegistry
+    namespace: confluent     # EDIT: its namespace
+  data:
+    configRef: card-auth-alerts-value-avro-schema
+    format: avro
+  compatibilityLevel: BACKWARD

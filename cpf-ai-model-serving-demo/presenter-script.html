@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card-auth AI functions demo: presenter script</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html { background:#05041A; }
+body { padding:32px 0 64px; font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+.frame-wrap { width:var(--w); height:calc(var(--w) * 0.5625); margin:0 auto; overflow:hidden; border-radius:8px; position:relative; }
+.stage { width:1920px; height:1080px; transform-origin:0 0; transform:scale(var(--k)); position:absolute; left:0; top:0; }
+.stage > section { width:1920px; height:1080px; position:relative; overflow:hidden; }
+.notes { width:var(--w); margin:16px auto 48px; font:16px/1.5 Inter, "Helvetica Neue", Arial, sans-serif; color:#BFC3DA; }
+.notes .num { color:#7FA6FF; font-weight:600; margin-right:12px; }
+.notes code { color:#FBFBF8; }
+@media print {
+  @page { size:1920px 1080px; margin:0; }
+  html, body { background:none; padding:0; }
+  .notes, .nav { display:none; }
+  .frame-wrap { width:1920px; height:1080px; border-radius:0; page-break-after:always; }
+  .stage { transform:none; }
+}
+
+section { background:#0B0A2E; color:#FBFBF8; padding:88px 112px; }
+section.alt { background:#17154D; }
+.eyebrow { font-size:24px; font-weight:600; letter-spacing:3px; color:#7FA6FF; margin-bottom:12px; text-transform:uppercase; }
+.title { font-size:54px; font-weight:700; line-height:1.15; margin-bottom:40px; }
+.cover-body { display:flex; flex-direction:column; justify-content:center; height:904px; }
+.cover-title { font-size:96px; font-weight:700; line-height:1.08; margin-bottom:40px; }
+.cover-sub { font-size:34px; line-height:1.35; color:#BFC3DA; width:1300px; }
+.cover-meta { font-size:24px; color:#7FA6FF; font-weight:600; letter-spacing:3px; margin-top:64px; }
+.lead { font-size:30px; line-height:1.4; color:#BFC3DA; margin-bottom:28px; }
+.lead b, .body b { color:#FBFBF8; }
+.body { font-size:26px; line-height:1.45; color:#D6D8EA; }
+.body p { margin-bottom:18px; }
+.label { font-size:22px; font-weight:600; letter-spacing:3px; color:#7FA6FF; margin-bottom:16px; }
+code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size:0.9em; color:#FBFBF8; background:rgba(127,166,255,0.14); padding:1px 8px; border-radius:6px; }
+pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size:21px; line-height:1.45; color:#E4E6F5; background:#05041A; border:1px solid #2A2960; border-radius:12px; padding:20px 26px; margin:10px 0 18px; white-space:pre; overflow:hidden; }
+pre code { background:none; padding:0; font-size:inherit; }
+
+.grid { display:grid; grid-template-columns:1fr 600px; gap:64px; align-items:start; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:56px; align-items:start; }
+.say { border-left:6px solid #7FA6FF; padding:4px 0 4px 36px; font-size:30px; line-height:1.45; color:#FBFBF8; }
+.say + .say { margin-top:26px; }
+.say .cue { display:block; font-size:22px; font-weight:600; letter-spacing:2px; color:#9EA3C7; margin-bottom:6px; text-transform:uppercase; }
+.say.sm { font-size:26px; }
+.say em, .ph { color:#FFD27F; font-style:normal; }
+.do { background:#17154D; border-radius:16px; padding:36px 40px; }
+section.alt .do { background:#0B0A2E; }
+.do ol, .do ul, .steps { font-size:25px; line-height:1.42; color:#D6D8EA; padding-left:30px; }
+.do li, .steps > li { margin-bottom:14px; }
+.do .hint { font-size:22px; line-height:1.4; color:#9EA3C7; margin-top:8px; }
+.steps > li { padding-left:6px; }
+.steps > li::marker { color:#7FA6FF; font-weight:700; }
+.warn { background:#3A2410; border:2px solid #F0A040; border-radius:16px; padding:26px 34px; font-size:25px; line-height:1.42; color:#F6E7D2; }
+.warn b { color:#FFD27F; }
+.callout { background:#3D2BE8; border-radius:16px; padding:28px 36px; font-size:27px; line-height:1.4; color:#FBFBF8; }
+.callout .label { color:#FBFBF8; }
+table.tbl { border-collapse:collapse; font-size:25px; color:#D6D8EA; width:100%; }
+.tbl th { text-align:left; font-weight:600; color:#FBFBF8; border-bottom:2px solid #3B3A72; padding:10px 14px; }
+.tbl td { padding:10px 14px; border-bottom:1px solid #2A2960; vertical-align:top; line-height:1.35; }
+.tbl.sm { font-size:22px; }
+.check { list-style:none; padding-left:0; font-size:25px; line-height:1.42; color:#D6D8EA; }
+.check li { position:relative; padding-left:48px; margin-bottom:16px; }
+.check li::before { content:""; position:absolute; left:0; top:6px; width:26px; height:26px; border:3px solid #7FA6FF; border-radius:6px; }
+.foot { position:absolute; left:112px; right:112px; bottom:44px; font-size:20px; color:#6F74A0; display:flex; justify-content:space-between; }
+.nav { position:fixed; right:20px; bottom:16px; font:14px Inter, Arial, sans-serif; color:#6F74A0; }
+</style></head>
+<body>
+
+<!-- 1 -->
+<div class="frame-wrap" id="s1"><div class="stage"><section class="alt">
+<div class="cover-body">
+<p class="eyebrow">Presenter script · CP Flink AI functions</p>
+<h1 class="cover-title">Catching card testers in the act, live</h1>
+<p class="cover-sub">The whole script, morning-of setup to Teardown, with the talk track rewritten the way I’d actually say it to a room full of friends.</p>
+<p class="cover-meta">ABOUT 45 MINUTES · ONE RACING PULSE · ONE FADING ONE</p>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">1</span>The same runbook as <code>presenter-script.md</code>, next to this file. Arrow keys or Page Up/Down move a slide at a time. Text in yellow is a number the design expects: read the real one off the screen.</div>
+
+<!-- 2 -->
+<div class="frame-wrap" id="s2"><div class="stage"><section>
+<p class="eyebrow">Before anything else</p>
+<h2 class="title">The names this script uses</h2>
+<div class="grid">
+<div>
+<table class="tbl">
+<tr><th style="width:40%">Example</th><th>What it is</th></tr>
+<tr><td><code>prod</code>, <code>_env_prod</code>, <code>default</code></td><td>The CMF environment the AI functions were set up in, its catalog and database</td></tr>
+<tr><td><code>kafka-cat</code>, <code>kafka-db</code></td><td>The CMF Kafka catalog and database the topics show up in</td></tr>
+<tr><td><code>flink</code></td><td>The namespace CFK creates the demo’s objects in</td></tr>
+<tr><td><code>card-auth-pool</code></td><td>The demo’s compute pool; its pods run in the environment’s namespace, so pod checks use <code>-A</code></td></tr>
+<tr><td><code>(0 - 6)</code></td><td>The generators’ clock: rehearsal offset, then US Central’s UTC offset (CST)</td></tr>
+</table>
+<p class="lead" style="margin-top:32px">They match the public <b>Set Up AI Functions</b> page, which this demo expects you followed. Changed one? Read yours wherever the script shows the example.</p>
+</div>
+<div class="do">
+<p class="label">EVERY STATEMENT</p>
+<ul>
+<li>Catalog <code>_env_prod</code>, database <code>default</code>, pool <code>card-auth-pool</code></li>
+<li>The AI functions only work with that as the <b>current</b> catalog and database: never change it</li>
+<li>Every <code>kubectl</code> runs from the kit folder, on your cluster’s kube context</li>
+</ul>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">2</span>The Kafka tables are fully qualified (<code>`kafka-cat`.`kafka-db`.`card_auth.*`</code>) and so are the datagen tables (<code>`_env_prod`.`default`.`card_auth_ticks_*`</code>), but the current catalog still has to be <code>_env_prod</code>. The README lists every file each name appears in.</div>
+
+<!-- 3 -->
+<div class="frame-wrap" id="s3"><div class="stage"><section>
+<p class="eyebrow">Before anything else</p>
+<h2 class="title">Two ways statements start</h2>
+<div class="grid2">
+<div class="do">
+<p class="label">KUBECTL ONLY · FLINKSTATEMENT RESOURCES</p>
+<ul>
+<li><code>k8s/04-sources.yaml</code>: the four datagen tables (COMPLETED)</li>
+<li><code>k8s/05-generators.yaml</code>: the three generators</li>
+<li><code>k8s/06-detector.yaml</code>: the detector</li>
+</ul>
+<p class="hint">Start, stop and delete them with <code>kubectl</code>, never from the CMF UI, or CFK and CMF disagree about them. They still show in the CMF UI’s statement list as <code>card-auth-*</code>.</p>
+</div>
+<div class="do">
+<p class="label">PASTED INTO THE CMF UI</p>
+<ul>
+<li>The SELECTs in <code>sql/</code>: peek, volume, forecast, alerts tail</li>
+<li>The attack, <code>sql/22-attack.sql</code>: the only UI statement with a set <b>Name</b>, <code>card-auth-attack</code></li>
+</ul>
+<p class="hint">Open the file locally and paste it into the editor. Ad-hoc queries keep the UI’s generated name.</p>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">3</span>The only SQL written out in the script is the two pieces with no file: the morning rate check and the teardown <code>DROP</code>s. The CMF UI shows times in UTC unless you set the time zone (pre-demo checklist).</div>
+
+<!-- 4 -->
+<div class="frame-wrap" id="s4"><div class="stage"><section class="alt">
+<p class="eyebrow">Morning-of setup · do only</p>
+<h2 class="title">Timing sets what the room sees</h2>
+<table class="tbl">
+<tr><th style="width:26%">When</th><th style="width:40%">What</th><th>Why</th></tr>
+<tr><td><b>4 hours before</b> (20 min minimum)</td><td>Fresh topics, then start the generators</td><td>History builds in real time. The forecast needs 20 minutes per merchant; 4 hours gives Act 1 a real curve.</td></tr>
+<tr><td><b>8:10am CT</b> or later</td><td>Start the detector</td><td>The 8am opening jump would otherwise alert. It needs a quiet stretch before the demo.</td></tr>
+<tr><td>Then <b>10 minutes</b></td><td>Watch the alerts tail stay empty</td><td>Proves the traffic and the rule are quiet.</td></tr>
+<tr><td><b>5 minutes before</b></td><td>Open the six tabs</td><td>The forecast takes about 90 seconds to fill.</td></tr>
+<tr><td><b>9am-5pm CT</b></td><td>The demo itself</td><td>Opening and closing steps in the traffic curves can alert.</td></tr>
+</table>
+<div class="warn" style="margin-top:36px"><b>Don’t run the attack or Act 3 after this morning’s setup.</b> Both stay in the Act 1 tabs’ history for hours: a Voltway minute of about 9,000 and a FreshFields hole. Rehearse them the evening before; morning step 2 clears them.</div>
+</section></div></div>
+<div class="notes"><span class="num">4</span><b>First time on a cluster:</b> check <i>Prerequisites</i> in the README (the TTM model server and functions set up by following <a href="https://docs.confluent.io/cp-flink/current/jobs/sql-statements/ai/set-up-ai-functions.html" style="color:#7FA6FF">Set Up AI Functions</a>, with the TTM endpoint in both statement-default blocks), edit the example names in <code>k8s/</code> and <code>sql/</code>, then once: <code>kubectl apply -f k8s/01-topics.yaml -f k8s/02-schemas.yaml -f k8s/03-compute-pool.yaml</code>. For an evening rehearsal, rehearse Act 1 no sooner than 20 minutes after the generators start, and Act 2 any time 5 minutes after the detector starts.</div>
+
+<!-- 5 -->
+<div class="frame-wrap" id="s5"><div class="stage"><section>
+<p class="eyebrow">Morning-of setup · the clock</p>
+<h2 class="title">⚠ Changing <code>(0 - 6)</code></h2>
+<div class="grid">
+<div class="body">
+<p>The generators’ clock is <code>(0 - 6)</code> in <b><code>k8s/05-generators.yaml</code></b>, three times, once per generator. The first number is the rehearsal offset; the second is CT’s UTC offset. <b>Change all three together.</b></p>
+<table class="tbl sm" style="margin:8px 0 24px">
+<tr><th style="width:34%">Situation</th><th>Set it to</th></tr>
+<tr><td>Rehearsal outside business hours</td><td><code>(-4 - 6)</code> from about 3-6pm CT; <code>(-4 - 5)</code> under daylight saving</td></tr>
+<tr><td>Demo day</td><td><code>(0 - 6)</code></td></tr>
+<tr><td>Daylight saving</td><td><code>- 6</code> 1st Sunday in Nov to 2nd Sunday in Mar (CST), <code>- 5</code> otherwise (CDT)</td></tr>
+<tr><td>Another time zone</td><td>Its offset on the day, e.g. <code>(0 + 1)</code> CET, <code>(0 + 2)</code> CEST; read “CT” as your zone</td></tr>
+</table>
+<pre><code>grep -n '3600 + 86400' k8s/05-generators.yaml</code></pre>
+<p>Three lines, all with the same pair.</p>
+</div>
+<div class="warn">
+<b>Apply rejects an edited file</b>: a statement’s SQL can’t change once its resource exists. Delete and re-apply:
+<pre style="font-size:18px"><code>kubectl delete -f k8s/05-generators.yaml
+kubectl apply  -f k8s/05-generators.yaml</code></pre>
+Do it <b>before the detector starts</b> if you can: the traffic gap while the generators restart would likely raise DROP alerts.
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">5</span>Morning-of step 4 and the pre-demo checklist both check the clock. The merchants keep business hours on whatever clock the second part sets. Whole-hour offsets only; a half-hour zone is untested.</div>
+
+<!-- 6 -->
+<div class="frame-wrap" id="s6"><div class="stage"><section>
+<p class="eyebrow">Morning-of setup · steps 1-3</p>
+<h2 class="title">Clear the pool, fresh topics</h2>
+<ol class="steps">
+<li><b>Delete every statement on <code>card-auth-pool</code></b>, so the names and the 16 slots are free. Terminal:
+<pre><code>kubectl delete -f k8s/06-detector.yaml -f k8s/05-generators.yaml --ignore-not-found</code></pre>
+CMF UI: stop and delete <code>card-auth-attack</code> and leftover ad-hoc queries (<code>cmf-ui-…</code>). Leave the four <code>card-auth-src-*</code>: COMPLETED, no slots.</li>
+<li><b>Delete and re-apply the topics and schemas.</b> Terminal:
+<pre><code>kubectl delete -f k8s/02-schemas.yaml -f k8s/01-topics.yaml --ignore-not-found
+kubectl apply  -f k8s/01-topics.yaml  -f k8s/02-schemas.yaml
+kubectl -n flink get kafkatopic card-auth-authorizations card-auth-alerts
+kubectl -n flink get schema card-auth-authorizations-value card-auth-alerts-value</code></pre>
+All four <code>CREATED</code>. If not yet, wait 30 seconds and run the two <code>get</code> lines again.</li>
+<li><b>Check the pool:</b> <code>kubectl get pods -A | grep card-auth-pool</code> shows 1 JobManager and 4 TaskManagers, all <code>Running</code>.</li>
+</ol>
+</section></div></div>
+<div class="notes"><span class="num">6</span>Kafka can take a moment to finish deleting the old topic, which is why the <code>get</code> lines may need a second run. <b>Not managing topics with CFK?</b> Delete and recreate the two topics (1 partition each) and their <code>&lt;topic&gt;-value</code> subjects yourself instead of step 2.</div>
+
+<!-- 7 -->
+<div class="frame-wrap" id="s7"><div class="stage"><section>
+<p class="eyebrow">Morning-of setup · steps 4-6</p>
+<h2 class="title">Clock, tables, generators</h2>
+<ol class="steps" start="4">
+<li><b>⚠ <code>(0 - 6)</code> check.</b> Rehearsal offset back to <code>0</code> in <code>k8s/05-generators.yaml</code>: <code>grep -n '3600 + 86400' k8s/05-generators.yaml</code> shows <code>(0 - 6)</code> on all three lines (<code>(0 - 5)</code> under daylight saving).</li>
+<li><b>Make sure the datagen tables exist.</b> Terminal. <code>IF NOT EXISTS</code> makes it safe to re-run:
+<pre><code>kubectl apply -f k8s/04-sources.yaml
+kubectl -n flink get flinkstatement card-auth-src-main card-auth-src-freshfields-main \
+  card-auth-src-freshfields-trickle card-auth-src-attack</code></pre>
+All four <code>COMPLETED</code>.</li>
+<li><b>Start the three generators.</b> Terminal:
+<pre><code>kubectl apply -f k8s/05-generators.yaml</code></pre>
+In the CMF UI’s statement list, <code>card-auth-gen-main</code>, <code>card-auth-gen-freshfields-main</code> and <code>card-auth-gen-freshfields-trickle</code> show RUNNING. <b>Go by the CMF UI:</b> <code>kubectl get flinkstatement</code> can keep showing <code>PENDING</code> for a running statement.</li>
+</ol>
+</section></div></div>
+<div class="notes"><span class="num">7</span>This is the point where the 4-hour history clock starts.</div>
+
+<!-- 8 -->
+<div class="frame-wrap" id="s8"><div class="stage"><section>
+<p class="eyebrow">Morning-of setup · step 7 · CMF UI</p>
+<h2 class="title">After 10 minutes, check the rates</h2>
+<div class="grid2" style="grid-template-columns:900px 1fr">
+<div>
+<table class="tbl sm">
+<tr><th>Merchant</th><th>Before 8am</th><th>9am</th><th>10am</th><th>Noon</th></tr>
+<tr><td>Voltway Electronics</td><td>~120</td><td>~310</td><td>~430</td><td>~580</td></tr>
+<tr><td>ByteCart Online</td><td>~100</td><td>~260</td><td>~360</td><td>~490</td></tr>
+<tr><td>Skyline Air</td><td>~60</td><td>~155</td><td>~210</td><td>~290</td></tr>
+<tr><td>Harbor Grocers</td><td>~27</td><td>~465</td><td>~640</td><td>~870</td></tr>
+<tr><td>RoadStar Fuel</td><td>~21</td><td>~365</td><td>~500</td><td>~680</td></tr>
+<tr><td>FreshFields Market</td><td>~36</td><td>~620</td><td>~855</td><td>~1,160</td></tr>
+<tr><td>Copper Kettle Bistro</td><td>~12</td><td>~80</td><td>~100</td><td>~400</td></tr>
+</table>
+<p class="body" style="margin-top:20px">Run it for 3 minutes. Each merchant within 15% of the column for the time of day. <b>Stop the query afterwards</b>, so it doesn’t hold a slot.</p>
+</div>
+<pre style="margin-top:0;font-size:18px"><code>SELECT
+  window_start,
+  merchant_name,
+  COUNT(*) AS per_minute
+FROM TABLE(
+  TUMBLE(
+    TABLE `kafka-cat`.`kafka-db`.`card_auth.authorizations`,
+    DESCRIPTOR(`$rowtime`),
+    INTERVAL '1' MINUTE
+  )
+)
+GROUP BY
+  window_start,
+  window_end,
+  merchant_name;</code></pre>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">8</span>Run in catalog <code>_env_prod</code>, database <code>default</code>, pool <code>card-auth-pool</code>. Times are CT. The noon column matched within 5% in rehearsal; the 9am and 10am columns are computed from the same curves.</div>
+
+<!-- 9 -->
+<div class="frame-wrap" id="s9"><div class="stage"><section>
+<p class="eyebrow">Morning-of setup · steps 8-9</p>
+<h2 class="title">Start the detector, then prove it’s quiet</h2>
+<ol class="steps" start="8">
+<li><b>At least 10 minutes after 8am CT</b>, start the detector. Terminal:
+<pre><code>kubectl apply -f k8s/06-detector.yaml</code></pre>
+<code>card-auth-detector</code> shows RUNNING in the CMF UI’s statement list. It runs from here, not on stage, because it needs a quiet stretch on the clock before the demo.</li>
+<li><b>Open the alerts tail</b> (<code>21-alerts-tail.sql</code>) in the CMF UI and leave it open for <b>10 minutes</b>. No rows means the traffic and the rule are quiet. If anything shows up, stop: the thresholds need tuning before the demo. Then stop this query; tab 5 gets a fresh one later.</li>
+</ol>
+</section></div></div>
+<div class="notes"><span class="num">9</span>The 8am opening jump in the traffic curves would otherwise alert.</div>
+
+<!-- 10 -->
+<div class="frame-wrap" id="s10"><div class="stage"><section class="alt">
+<p class="eyebrow">Pre-demo checklist · do only</p>
+<h2 class="title">Everything is running except the attack</h2>
+<ul class="check">
+<li>The three generators and <b><code>card-auth-detector</code></b> are <b>RUNNING</b>, and the generators have run for at least 20 minutes.</li>
+<li>The time is between <b>9am and 5pm CT</b>.</li>
+<li><b>⚠ <code>(0 - 6)</code>:</b> each running generator’s SQL in the CMF UI shows <code>(0 - 6)</code> (or <code>(0 - 5)</code>). If not: fix <code>k8s/05-generators.yaml</code>, delete and re-apply it, then restart the detector as Reset steps 1 and 3-5 describe.</li>
+<li>No statement named <code>card-auth-attack</code> exists (delete a COMPLETED one from rehearsal), so the name is free.</li>
+<li>Nothing else is RUNNING on <code>card-auth-pool</code>: 9 statements on stage, 16 slots, and the attack needs one.</li>
+<li>A terminal is open in the kit folder with Act 3’s command typed in but <b>not run</b>:
+<pre><code>kubectl -n flink delete flinkstatement card-auth-gen-freshfields-main</code></pre></li>
+</ul>
+</section></div></div>
+<div class="notes"><span class="num">10</span>A fix to the clock at this point stops all three generators briefly, and the gap will likely raise DROP alerts: that's why the detector restarts after it.</div>
+
+<!-- 11 -->
+<div class="frame-wrap" id="s11"><div class="stage"><section class="alt">
+<p class="eyebrow">Pre-demo checklist · the six tabs</p>
+<h2 class="title">Log in fresh, open six tabs in this order</h2>
+<div class="grid">
+<table class="tbl">
+<tr><th style="width:20%">Tab</th><th style="width:56%">What’s in it</th><th>State</th></tr>
+<tr><td>1. Peek</td><td><code>10-act1-peek.sql</code></td><td>Running</td></tr>
+<tr><td>2. Volume</td><td><code>11-act1-volume-1min.sql</code></td><td>Running</td></tr>
+<tr><td>3. Forecast</td><td><code>12-act1-forecast.sql</code></td><td>Running</td></tr>
+<tr><td>4. Detector</td><td>The <code>card-auth-detector</code> statement’s page, showing its SQL</td><td>RUNNING</td></tr>
+<tr><td>5. Alerts</td><td><code>21-alerts-tail.sql</code></td><td>Running, <b>empty</b></td></tr>
+<tr><td>6. Attack</td><td><code>22-attack.sql</code> pasted in, Name <code>card-auth-attack</code></td><td><b>Not run</b></td></tr>
+</table>
+<div class="do">
+<p class="label">EVERY TAB</p>
+<ul>
+<li>Catalog <code>_env_prod</code>, database <code>default</code>, pool <code>card-auth-pool</code></li>
+<li>Want CT times on screen? Set <code>table.local-time-zone</code> = <code>America/Chicago</code> (or your zone) now</li>
+<li>Start the four queries <b>5+ minutes</b> before you go on</li>
+<li>Last check: tab 5 is still empty</li>
+</ul>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">11</span>Times show as UTC otherwise, and a running query can't change its time zone. The forecast fills in about 90 seconds for 4 hours of history.</div>
+
+<!-- 12 -->
+<div class="frame-wrap" id="s12"><div class="stage"><section>
+<p class="eyebrow">The demo · order of operations</p>
+<h2 class="title">One click, one stop... the rest is talking</h2>
+<table class="tbl">
+<tr><th style="width:12%">Minutes</th><th style="width:30%">Segment</th><th style="width:22%">On screen</th><th>You do</th></tr>
+<tr><td>0-5</td><td>Framing</td><td>Tab 1</td><td>Talk</td></tr>
+<tr><td>5-12</td><td>Act 1: the planning view</td><td>Tabs 1, 2, 3</td><td>Switch tabs, filter to Voltway</td></tr>
+<tr><td>12-25</td><td>Act 2: the attack</td><td>Tabs 4, 5, 6</td><td><b>Run</b> the attack on tab 6</td></tr>
+<tr><td>25-32</td><td>Act 3: the silent merchant</td><td>Terminal, tab 5</td><td><b>Stop</b> <code>card-auth-gen-freshfields-main</code> from the terminal</td></tr>
+<tr><td>32-38</td><td>Close</td><td>Tab 5</td><td>Talk</td></tr>
+<tr><td>38-45</td><td>Q&amp;A</td><td>Tab 5</td><td>Leave FreshFields stopped</td></tr>
+</table>
+<p class="lead" style="margin-top:36px">Everything else is already running: you switch tabs and talk.</p>
+</section></div></div>
+<div class="notes"><span class="num">12</span>Restarting FreshFields while the detector runs would raise a SPIKE, so it stays stopped until Reset.</div>
+
+<!-- 13 -->
+<div class="frame-wrap" id="s13"><div class="stage"><section class="alt">
+<p class="eyebrow">Framing · 0-5 min · tab 1</p>
+<h2 class="title">Two bad days, one heart monitor</h2>
+<div class="grid">
+<div>
+<p class="say"><span class="cue">Say</span>“Corvane Card issues cards and processes payments for thousands of merchants. So you get to see both kinds of bad day, right? One is fraud, someone hammering a merchant with stolen cards. The other is an outage, a merchant that suddenly goes quiet. I like to think of every merchant as having a heartbeat... fraud makes it race, an outage makes it fade. Today I’ll show you one streaming pipeline that hears both as they happen, with a pretrained model, no training and no data science backlog.”</p>
+</div>
+<div class="do">
+<p class="label">DO</p>
+<ol><li>Tab 1 (Peek) is on screen</li><li>Nothing to run</li></ol>
+<p class="hint">Corvane Card is made up: put the room’s company in its place, and fit the first line to the part of the payments chain it owns and why it sees both bad days.</p>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">13</span>Fit the first sentence to the room.</div>
+
+<!-- 14 -->
+<div class="frame-wrap" id="s14"><div class="stage"><section>
+<p class="eyebrow">Act 1 · steps 1-2 · tabs 1-2</p>
+<h2 class="title">A normal day, beat by beat</h2>
+<div class="grid">
+<div>
+<p class="say sm"><span class="cue">Step 1 · Tab 1 (Peek)</span>“Here’s the live feed: card authorizations for seven merchants across online electronics, grocery, an airline, fuel and a restaurant. I’ll be honest, the names are made up and the traffic is synthetic... but it keeps real business hours. The grocers and fuel are open 8 to 6, and the bistro stays open until 8 with a lunch rush and a dinner rush.”</p>
+<p class="say sm"><span class="cue">Step 2 · Tab 2 (Volume)</span>“Same stream, rolled up per merchant per minute: everything since this morning, plus each minute as it closes. This is where you can start to feel each heartbeat, where every merchant sits right now and how it’s been trending. And they all beat differently, which is exactly why one fixed threshold never works.”</p>
+</div>
+<div class="do">
+<p class="label">DO</p>
+<ol><li>Show tab 1, running <code>sql/10-act1-peek.sql</code></li><li>Switch to tab 2, running <code>sql/11-act1-volume-1min.sql</code></li></ol>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">14</span>Act 1 runs 5-12 minutes in.</div>
+
+<!-- 15 -->
+<div class="frame-wrap" id="s15"><div class="stage"><section>
+<p class="eyebrow">Act 1 · step 3 · tab 3</p>
+<h2 class="title">What normal should look like: <code>AI_FORECAST</code></h2>
+<div class="grid">
+<div>
+<p class="say sm"><span class="cue">Say</span>“Now I’ve added exactly one function call, <code>AI_FORECAST</code>, with <code>PARTITION BY merchant_name</code>. That one line gives every merchant its own forecast from a pretrained time-series model, TTM, running right next to Flink in the cluster. No training step, nothing to set up per merchant. Each row shows the next minute and 30 minutes out, with a low and a high. If you plan capacity, this is your view: what volume to expect over the next half hour, merchant by merchant.”</p>
+<p class="say sm"><span class="cue">Say, pointing at Voltway’s rows</span>“For each minute, the model takes its best guess at the next one and draws a low-to-high range around it, and that range follows each merchant’s own pulse. Think of it as a probability band, not a promise... real traffic steps outside it now and then. And that’s exactly why the next part doesn’t alert on the band alone.”</p>
+</div>
+<div class="do">
+<p class="label">DO</p>
+<ol><li>Switch to tab 3, running <code>sql/12-act1-forecast.sql</code></li><li>Scroll to the <code>AI_FORECAST</code> call</li><li>In the results, filter <code>merchant_name</code> to <code>Voltway Electronics</code> and scroll to the newest rows</li></ol>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">15</span>If the forecast is slow to fill, talk through the columns: it makes one model call per merchant per minute of history.</div>
+
+<!-- 16 -->
+<div class="frame-wrap" id="s16"><div class="stage"><section class="alt">
+<p class="eyebrow">Act 2 · steps 4-5 · tabs 4-5</p>
+<h2 class="title">The monitor that never blinks</h2>
+<div class="grid">
+<div>
+<p class="say sm"><span class="cue">Step 4 · Tab 4 (Detector)</span>“Planning works minute by minute. But fraud doesn’t wait that long, does it? So this detector has been taking every merchant’s pulse every 5 seconds since before I started talking. For each window, <code>AI_DETECT_ANOMALIES</code> asks the model what it expected, with a band around it. Then a plain business rule decides what’s worth an alert: more than double the top of the band, or less than half the bottom. The model draws the band, and your rule decides what wakes someone up. Alerts land in a Kafka topic, so anything downstream can act on them: a case queue, a block list, a page.”</p>
+<p class="say sm"><span class="cue">Step 5 · Tab 5 (Alerts)</span>“And this is the alerts topic, where anything that needs a human ends up. It’s been running this whole time... and it’s empty. Honestly, that’s my favorite part: seven merchants, real traffic patterns, and nobody’s crying wolf.”</p>
+</div>
+<div class="do">
+<p class="label">DO</p>
+<ol><li>Tab 4: the <code>card-auth-detector</code> page, running since before the meeting (<code>k8s/06-detector.yaml</code>)</li><li>Scroll its SQL to <code>AI_DETECT_ANOMALIES</code> and the <code>CASE</code> rule under it</li><li>Switch to tab 5, running <code>sql/21-alerts-tail.sql</code></li></ol>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">16</span>Act 2 runs 12-25 minutes in.</div>
+
+<!-- 17 -->
+<div class="frame-wrap" id="s17"><div class="stage"><section class="alt">
+<p class="eyebrow">Act 2 · step 6 · tab 6 · before you click</p>
+<h2 class="title">Time to put on the black hat</h2>
+<div class="grid">
+<div>
+<p class="say sm"><span class="cue">Say</span>“Alright, time for me to play the attacker. Card testing is a burglar jiggling every door handle on the block before picking a house. Someone buys a pile of stolen card numbers, and before they use them for anything big, they want to know which ones still work. So they find an online merchant and fire thousands of tiny charges at it... a dollar here, two dollars there. The ones that clear are the cards worth selling or using. For the merchant, that’s chargebacks weeks later. For an issuer, it’s the early warning that a batch of cards is compromised. This one INSERT is my attack: 150 fake authorizations a second for 45 seconds, 50 cents to two dollars each, into the same topic the real traffic uses. That’s about fifteen times Voltway’s normal volume, and nothing tells the detector it’s coming.”</p>
+</div>
+<div class="do">
+<p class="label">DO</p>
+<ol><li>Switch to tab 6, with <code>sql/22-attack.sql</code> pasted in</li><li><b>Don’t click yet</b></li></ol>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">17</span>The attack finishes on its own after 45 seconds.</div>
+
+<!-- 18 -->
+<div class="frame-wrap" id="s18"><div class="stage"><section class="alt">
+<p class="eyebrow">Act 2 · step 6 · the click</p>
+<h2 class="title">Click Run... then watch tab 5</h2>
+<div class="grid">
+<div>
+<p class="say sm"><span class="cue">Say, while you wait <span class="ph">[10-20]</span> seconds</span>“The detector scores every 5-second window as it closes. So... let’s see what it makes of that.”</p>
+<p class="say sm"><span class="cue">Say, when the first SPIKE row lands</span>“And there it is! Voltway was expected to run around <em>[~600]</em> a minute, and the model saw <em>[~9,600]</em>. The average ticket fell from around $240 to <em>[~$16]</em>, because thousands of one-dollar tests are drowning out the real sales. Volume up, ticket size down... that’s the card-testing signature, caught in seconds from the first bad authorization.”</p>
+</div>
+<div class="do">
+<p class="label">DO</p>
+<ol><li>Check the Name field says <code>card-auth-attack</code></li><li>Click <b>Run</b>, switch straight to <b>tab 5</b></li><li>Expect <b>two</b> SPIKE rows, one per 5-second window</li><li>Read <i>expected</i> from the first row, <i>saw</i> and the ticket from the second</li></ol>
+<p class="hint">Rows flow within 5 seconds of the click; the attack’s status in the UI trails by about 10.</p>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">18</span>The first SPIKE row is often a partial window. After two windows, the model's band catches up with the burst (both rehearsals: two rows). Read the real numbers off the message.</div>
+
+<!-- 19 -->
+<div class="frame-wrap" id="s19"><div class="stage"><section class="alt">
+<p class="eyebrow">Act 2 · step 7 · tab 5</p>
+<h2 class="title">Back to a resting heart rate</h2>
+<div class="grid">
+<div>
+<p class="say"><span class="cue">Say</span>“The burst ended on its own, and nobody had to set a threshold for Voltway. Add a merchant tomorrow, and this same statement just picks it up.”</p>
+<p class="say sm"><span class="cue">Only if a Voltway DROP lands about a minute later</span>“And that one is the model noticing the attack stopped. It had adjusted to the burst, so Voltway’s normal pulse looks low next to it. In production, you’d hold off recovery alerts for a few minutes after an incident.”</p>
+</div>
+<div class="do">
+<p class="label">DO</p>
+<ol><li>Stay on tab 5</li><li>The attack finishes after 45 seconds</li></ol>
+<p class="hint">The DROP showed up in the rehearsal with a freshly started detector. With 3+ hours of history, it’s unlikely.</p>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">19</span>After a Reset, the restarted detector has only a few minutes of history, so expect the DROP on the next run.</div>
+
+<!-- 20 -->
+<div class="frame-wrap" id="s20"><div class="stage"><section>
+<p class="eyebrow">Act 3 · step 8 · terminal, then tab 5 · 25-32 min</p>
+<h2 class="title">When the pulse goes faint</h2>
+<div class="grid">
+<div>
+<p class="say sm"><span class="cue">Say, after you stop it</span>“The other bad day is a lot quieter. FreshFields Market is the biggest merchant in this set, and I’ve just cut off most of its traffic, the way a broken terminal integration or a processor outage would. A few transactions still trickle in... and that’s what makes this one sneaky.”</p>
+<p class="say sm"><span class="cue">Say, while you wait</span>“Picture your dashboard right now. FreshFields isn’t at zero, so an ‘is it down?’ check stays green. To catch this, you’d need to know what normal looks like for FreshFields at this hour on a weekday. Nobody has that memorized, right? The model does.”</p>
+<p class="say sm"><span class="cue">Say, when the DROP row lands</span>“Same model, same statement, opposite direction. FreshFields was expected at <em>[~1,100]</em> a minute, and it’s seeing <em>[~60]</em>. A faint pulse, not a flatline. For a network, that’s the first sign of an outage, and you hear about it before the merchant calls you.”</p>
+</div>
+<div class="do">
+<p class="label">DO</p>
+<ol><li>Press Enter on the typed <code>kubectl delete</code> for <code>card-auth-gen-freshfields-main</code></li><li><b>Not from the CMF UI</b>: CFK still has the resource and would recreate it</li><li>Leave the trickle running</li><li>Switch to tab 5</li><li>Leave FreshFields stopped through Q&amp;A</li></ol>
+<p class="hint">Delete time not yet measured: allow up to a minute, plus <span class="ph">[10-20]</span> seconds for the DROP.</p>
+</div>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">20</span><code>kubectl -n flink delete flinkstatement card-auth-gen-freshfields-main</code>. Deleting the resource stops the statement and removes it from CMF. Restarting FreshFields while the detector runs would raise a SPIKE as it comes back; Reset brings it back safely.</div>
+
+<!-- 21 -->
+<div class="frame-wrap" id="s21"><div class="stage"><section class="alt">
+<p class="eyebrow">Close · 32-38 min · tab 5</p>
+<h2 class="title">What I hope you take home</h2>
+<p class="say sm"><span class="cue">Say</span>“If you remember three things from today, make it these. One <code>PARTITION BY merchant_name</code> covered every merchant at once, each on its own rhythm. The model is pretrained, so there was no training and no feature work. And the model draws the band while your business rule decides who gets paged, a rule you can tune per merchant or per segment. All of it runs as Flink SQL on Confluent Platform, right next to the data.”</p>
+<div class="callout" style="margin-top:40px">
+<p class="label">SAY IT PLAINLY</p>
+“And I want to be straight with you on one thing: <code>AI_FORECAST</code> and <code>AI_DETECT_ANOMALIES</code> are preview features in Confluent Platform for Apache Flink today, and their interfaces might change in future releases.”
+</div>
+<p class="lead" style="margin-top:36px">Then Q&amp;A, 38-45 min. Leave the alerts tab on screen.</p>
+</section></div></div>
+<div class="notes"><span class="num">21</span>Don't skip the preview caveat.</div>
+
+<!-- 22 -->
+<div class="frame-wrap" id="s22"><div class="stage"><section>
+<p class="eyebrow">If something goes wrong</p>
+<h2 class="title">Recover without leaving the story</h2>
+<table class="tbl sm">
+<tr><th style="width:24%">If</th><th style="width:44%">Do</th><th>Say</th></tr>
+<tr><td>“This environment does not have CREATE TABLE permissions for database kafka-db”, or an AI function catalog error</td><td>The current catalog fell back to <code>kafka-cat</code>. Set catalog <code>_env_prod</code>, database <code>default</code> (or properties <code>sql.current-catalog</code> / <code>sql.current-database</code>), and re-run.</td><td>Talk over it</td></tr>
+<tr><td>No alert 30 s after Run</td><td>Ignore the attack’s status (it trails). Check <code>card-auth-detector</code> hasn’t failed and the pool has a free slot; <code>kubectl get pods -A | grep card-auth-pool</code>. Still nothing: show tab 1’s flood of $1-2 Voltway rows.</td><td>“Bear with me... the detector waits for each 5-second window to close before it scores.”</td></tr>
+<tr><td>A tab errors or stops updating</td><td>Log in again and re-run that tab’s file (10-20 s). Tab 5: re-run it before the attack.</td><td>Talk over it</td></tr>
+<tr><td><code>card-auth-detector</code> FAILED</td><td><code>kubectl delete -f k8s/06-detector.yaml</code>, then <code>kubectl apply -f k8s/06-detector.yaml</code> (about 20 s). After the attack, wait 4 minutes first.</td><td>Talk over it</td></tr>
+<tr><td>A false alert</td><td>Carry on</td><td>“Let’s be honest, that’s the rule threshold talking. The model spotted something unusual, and in production you’d tune that rule per merchant.”</td></tr>
+<tr><td>Forecast slow to fill</td><td>Wait: about 90 s for 4 hours of history</td><td>Talk through the columns</td></tr>
+</table>
+</section></div></div>
+<div class="notes"><span class="num">22</span>Tab 5 only shows alerts written after it starts, so re-run it before the attack, not after. A detector restart after the attack needs the 4-minute wait from Reset step 3, or it re-alerts on the burst.</div>
+
+<!-- 23 -->
+<div class="frame-wrap" id="s23"><div class="stage"><section>
+<p class="eyebrow">Reset between runs</p>
+<h2 class="title">Fresh detector, FreshFields back, re-arm</h2>
+<ol class="steps">
+<li>Terminal: <code>kubectl delete -f k8s/06-detector.yaml</code>. CMF UI: delete the completed <code>card-auth-attack</code>.</li>
+<li>If Act 3 deleted <code>card-auth-gen-freshfields-main</code>, re-apply the file; only the missing statement is created:
+<pre><code>kubectl apply -f k8s/05-generators.yaml</code></pre>
+<b>⚠ <code>(0 - 6)</code>:</b> the file must hold the pair the running generators use, or FreshFields comes back on a different clock.</li>
+<li>Wait until <b>at least 4 minutes</b> after the last incident (the attack ending, or FreshFields coming back).</li>
+<li>Terminal: <code>kubectl apply -f k8s/06-detector.yaml</code>. Scoring live in about 20 s (longer with a full day in the topic), with no memory of the incidents.</li>
+<li>Wait 5 minutes with the alerts tail open. No alerts means you’re ready.</li>
+<li>Re-arm tab 6: <code>22-attack.sql</code> pasted in, Name <code>card-auth-attack</code>, not run.</li>
+</ol>
+</section></div></div>
+<div class="notes"><span class="num">23</span>The detector scores the last 3 minutes when it starts, so anything newer than 4 minutes would alert again. A restarted detector has only a few minutes of history, so on the next run expect the Voltway DROP after the attack. The Act 1 tabs keep the attack minute and the FreshFields hole in their history for 4 hours; only the morning-of setup (new topics) clears them. Reset hasn't been run with the FlinkStatement resources yet.</div>
+
+<!-- 24 -->
+<div class="frame-wrap" id="s24"><div class="stage"><section>
+<p class="eyebrow">Teardown · do only</p>
+<h2 class="title">Clean up</h2>
+<ol class="steps">
+<li>Terminal, for the FlinkStatements:
+<pre><code>kubectl delete -f k8s/06-detector.yaml -f k8s/05-generators.yaml -f k8s/04-sources.yaml --ignore-not-found</code></pre>
+CMF UI: stop and delete <code>card-auth-attack</code> and the ad-hoc queries.</li>
+<li>CMF UI, while the pool still exists, one statement at a time (deleting <code>04-sources.yaml</code> doesn’t drop the tables):
+<pre><code>DROP TABLE IF EXISTS `_env_prod`.`default`.`card_auth_ticks_main`;
+DROP TABLE IF EXISTS `_env_prod`.`default`.`card_auth_ticks_ff_main`;
+DROP TABLE IF EXISTS `_env_prod`.`default`.`card_auth_ticks_ff_trickle`;
+DROP TABLE IF EXISTS `_env_prod`.`default`.`card_auth_ticks_attack`;</code></pre>Then delete the four COMPLETED <code>DROP</code> statements.</li>
+<li>Terminal: <code>kubectl delete -f k8s/03-compute-pool.yaml -f k8s/02-schemas.yaml -f k8s/01-topics.yaml</code></li>
+<li>Check: <code>kubectl -n flink get kafkatopic,schema,flinkstatement,flinkcomputepool,configmap | grep card-auth</code> prints nothing, and Schema Registry has no <code>card_auth.*</code> subjects.</li>
+</ol>
+</section></div></div>
+<div class="notes"><span class="num">24</span>Run the <code>DROP</code>s in catalog <code>_env_prod</code>, database <code>default</code>, pool <code>card-auth-pool</code>. Not managing topics with CFK? Delete the pool in step 3, and the two topics and their <code>&lt;topic&gt;-value</code> subjects yourself.</div>
+
+<!-- 25 -->
+<div class="frame-wrap" id="s25"><div class="stage"><section class="alt">
+<p class="eyebrow">Known limits · one cluster, December 2026</p>
+<h2 class="title">What was measured, and what wasn’t</h2>
+<div class="grid2">
+<ul class="steps" style="font-size:23px">
+<li><b>Status trails the job by about 10 s</b>, with the operator’s reconcile interval at 10 s. At the 1-minute default it’s about 60 s.</li>
+<li><b>TTM: about 19 calls a second</b> (about 53 ms each). The detector needs 1.4. The forecast’s first fill over 4 hours is about 1,700 calls, about 90 s.</li>
+<li><b>Expected catch: 10-20 s</b> after the first attack row (watermark trails 5-10 s, 5 s window, 2 s checkpoint).</li>
+<li><b>Two SPIKE rows</b> in both rehearsals, out of nine attack windows. Second rehearsal: expected ~607, saw ~4,140, $32.79; then ~1,194, ~9,612, $16.53.</li>
+</ul>
+<ul class="steps" style="font-size:23px">
+<li><b>No false alerts</b> in about 3 hours of quiet traffic. Rule: SPIKE above 2.0x upper and 30+; DROP under 0.5x lower with lower 40+.</li>
+<li><b>Longest detector run: about 3 h 10 min</b>, and it caught the attack at the end. Started at 8:10am, it runs about 3.5 h before the attack.</li>
+<li><b>Voltway DROP after the attack:</b> none with 3 h of history; one with a detector started minutes before.</li>
+<li><b>Forecast band, first 24 minutes:</b> 2 of 4 next-minute counts inside, one band collapsed to 571-573.</li>
+<li><b>Not measured yet:</b> catch time, band coverage with hours of history, Act 3’s delete time, Reset.</li>
+</ul>
+</div>
+</section></div></div>
+<div class="notes"><span class="num">25</span>Your model server and pool may differ, especially on TTM throughput: a slower model server, or one shared with other statements, needs a look at these numbers. Section 7 of <code>presenter-script.md</code> has the full measurements, with timestamps.</div>
+
+<div class="nav" id="nav"></div>
+<script>
+function fit(){ const w=Math.min(window.innerWidth-48,1600); document.documentElement.style.setProperty('--w',w+'px'); document.documentElement.style.setProperty('--k',w/1920); }
+fit(); addEventListener('resize',fit);
+const frames=[...document.querySelectorAll('.frame-wrap')]; const n=frames.length; let cur=1;
+const nav=document.getElementById('nav');
+function show(){ nav.textContent=cur+' / '+n+'  ·  ← →'; }
+function go(i){ cur=Math.max(1,Math.min(n,i)); frames[cur-1].scrollIntoView({behavior:'smooth',block:'start'}); show(); }
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)) go(cur+1);
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) go(cur-1);
+  else if(e.key==='Home') go(1); else if(e.key==='End') go(n); else return;
+  e.preventDefault();
+});
+// Track the slide nearest the top of the window, so arrows continue from wherever you scrolled.
+addEventListener('scroll',()=>{ let best=1,dist=Infinity; frames.forEach((f,i)=>{ const d=Math.abs(f.getBoundingClientRect().top); if(d<dist){ dist=d; best=i+1; } }); cur=best; show(); },{passive:true});
+show();
+// Layout check: open with #check to list slides whose content runs past the frame.
+if(location.hash==='#check'){ const bad=[]; document.querySelectorAll('.stage > section').forEach((s,i)=>{ if(s.scrollHeight>1080||s.scrollWidth>1920) bad.push((i+1)+':'+s.scrollHeight); s.querySelectorAll('pre,td,.say,.do').forEach(p=>{ if(p.scrollWidth>p.clientWidth+1) bad.push((i+1)+':wide-'+p.tagName); }); }); document.title='CHECK '+(bad.join(',')||'OK'); }
+</script>
+</body></html>

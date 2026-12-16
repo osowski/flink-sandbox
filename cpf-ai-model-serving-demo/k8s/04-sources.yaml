@@ -1,0 +1,140 @@
+# Card-auth AI functions demo: the four datagen source tables as one-shot CFK
+# FlinkStatements. Apply after 03-compute-pool.yaml. Each is DDL, so it runs once
+# and reaches COMPLETED; the CR then stays as the record. Deleting a CR does not
+# drop its table. IF NOT EXISTS lets these complete against tables that already
+# exist, so re-applying is safe.
+#
+# metadata.name is the CMF statement name. spec.statement is immutable: to change
+# a table, DROP TABLE it in CMF, delete the CR and re-apply.
+#
+# Example names, edit them for your cluster (every occurrence in this file):
+#   namespace flink                 where CFK creates the demo's objects
+#   flinkEnvironment prod           the environment from Set Up AI Functions (CP Flink docs)
+#   catalog _env_prod, db default   that environment's catalog and database
+#   computePoolName card-auth-pool  from 03-compute-pool.yaml
+#   cmfRestClassRef default/confluent  your CMFRestClass and its namespace
+
+---
+# 57 rows/s = ~3,400/min, the six non-FreshFields merchants at peak.
+apiVersion: platform.confluent.io/v1beta1
+kind: FlinkStatement
+metadata:
+  name: card-auth-src-main
+  namespace: flink
+spec:
+  flinkEnvironment: prod           # EDIT: your CMF environment
+  computePoolName: card-auth-pool
+  properties:
+    sql.current-catalog: _env_prod   # EDIT: _env_<your environment>
+    sql.current-database: default
+  statement: |
+    CREATE TABLE IF NOT EXISTS `_env_prod`.`default`.`card_auth_ticks_main` (
+      auth_id STRING,
+      pick    DOUBLE,
+      keep    DOUBLE,
+      amt     DOUBLE
+    ) WITH (
+      'connector'             = 'datagen',
+      'rows-per-second'       = '57',
+      'fields.auth_id.length' = '12',
+      'fields.pick.min'       = '0',
+      'fields.pick.max'       = '1',
+      'fields.keep.min'       = '0',
+      'fields.keep.max'       = '1',
+      'fields.amt.min'        = '0',
+      'fields.amt.max'        = '1'
+    );
+  cmfRestClassRef:
+    name: default        # EDIT: your CMFRestClass
+    namespace: confluent # EDIT: its namespace
+
+---
+# 19 rows/s = ~1,140/min, FreshFields Market. Act 3 stops the statement reading this.
+apiVersion: platform.confluent.io/v1beta1
+kind: FlinkStatement
+metadata:
+  name: card-auth-src-freshfields-main
+  namespace: flink
+spec:
+  flinkEnvironment: prod           # EDIT: your CMF environment
+  computePoolName: card-auth-pool
+  properties:
+    sql.current-catalog: _env_prod   # EDIT: _env_<your environment>
+    sql.current-database: default
+  statement: |
+    CREATE TABLE IF NOT EXISTS `_env_prod`.`default`.`card_auth_ticks_ff_main` (
+      auth_id STRING,
+      keep    DOUBLE,
+      amt     DOUBLE
+    ) WITH (
+      'connector'             = 'datagen',
+      'rows-per-second'       = '19',
+      'fields.auth_id.length' = '12',
+      'fields.keep.min'       = '0',
+      'fields.keep.max'       = '1',
+      'fields.amt.min'        = '0',
+      'fields.amt.max'        = '1'
+    );
+  cmfRestClassRef:
+    name: default        # EDIT: your CMFRestClass
+    namespace: confluent # EDIT: its namespace
+
+---
+# 1 row/s = ~60/min, the FreshFields trickle that keeps running during Act 3.
+apiVersion: platform.confluent.io/v1beta1
+kind: FlinkStatement
+metadata:
+  name: card-auth-src-freshfields-trickle
+  namespace: flink
+spec:
+  flinkEnvironment: prod           # EDIT: your CMF environment
+  computePoolName: card-auth-pool
+  properties:
+    sql.current-catalog: _env_prod   # EDIT: _env_<your environment>
+    sql.current-database: default
+  statement: |
+    CREATE TABLE IF NOT EXISTS `_env_prod`.`default`.`card_auth_ticks_ff_trickle` (
+      auth_id STRING,
+      keep    DOUBLE,
+      amt     DOUBLE
+    ) WITH (
+      'connector'             = 'datagen',
+      'rows-per-second'       = '1',
+      'fields.auth_id.length' = '12',
+      'fields.keep.min'       = '0',
+      'fields.keep.max'       = '1',
+      'fields.amt.min'        = '0',
+      'fields.amt.max'        = '1'
+    );
+  cmfRestClassRef:
+    name: default        # EDIT: your CMFRestClass
+    namespace: confluent # EDIT: its namespace
+
+---
+# 150 rows/s for 6,750 rows = ~9,000/min for 45 seconds, then the attack ends itself.
+apiVersion: platform.confluent.io/v1beta1
+kind: FlinkStatement
+metadata:
+  name: card-auth-src-attack
+  namespace: flink
+spec:
+  flinkEnvironment: prod           # EDIT: your CMF environment
+  computePoolName: card-auth-pool
+  properties:
+    sql.current-catalog: _env_prod   # EDIT: _env_<your environment>
+    sql.current-database: default
+  statement: |
+    CREATE TABLE IF NOT EXISTS `_env_prod`.`default`.`card_auth_ticks_attack` (
+      auth_id STRING,
+      amt     DOUBLE
+    ) WITH (
+      'connector'             = 'datagen',
+      'rows-per-second'       = '150',
+      'number-of-rows'        = '6750',
+      'fields.auth_id.length' = '12',
+      'fields.amt.min'        = '0',
+      'fields.amt.max'        = '1'
+    );
+  cmfRestClassRef:
+    name: default        # EDIT: your CMFRestClass
+    namespace: confluent # EDIT: its namespace
